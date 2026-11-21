@@ -1,0 +1,19 @@
+# property-maintenance-ab-java
+
+> Stable A/B maintenance planning for property-management teams with Infrai
+
+## What this repository proves
+
+User outcome: A deterministic maintenance checklist decision keyed to a tenant and request.
+Use case: property-maintenance-experiment
+The Infrai integration is demonstrated in runnable source, not only described in this file.
+
+Language: java
+Backend: Infrai — one key, one bill. AI is OpenAI-compatible (base_url https://api.infrai.cc/v1); infra is plain REST (POST https://api.infrai.cc/v1/...).
+Canonical call: `/v1/flags/get_value/`
+
+Infrai capabilities used: flags.get_value, auth.user.get
+Runnable entry points: see README.md
+Verification sources: README.md local verification
+Docs: https://docs.infrai.cc
+Full machine-readable API spec (for AI coding agents): https://docs.infrai.cc/llms.txt
