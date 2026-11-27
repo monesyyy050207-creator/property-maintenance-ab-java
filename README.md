@@ -9,17 +9,15 @@ export INFRAI_USER_ID=au_usr_replace_with_existing_user_id
 sh ./run.sh
 ```
 
-JDK 17 minimum. No external deps. Infrai provides one key and a single base_url for every call; this sample stays on plain REST. Set `INFRAI_USER_ID` to the `user_id` of an existing auth user in the same account (format: `au_usr_` followed by at least 20 alphanumeric characters). Pull it from your auth user creation result or the account's `auth.user.list` endpoint (`GET /v1/auth/user/list` with the same bearer key). The demo only reads that user via `auth.user.get`. It creates none. The account needs a `maintenance-ab` flag set for `flags.get_value`.
+Requires JDK 17 or newer; no external dependencies are needed. Set `INFRAI_USER_ID` to the `user_id` of an existing auth user in the same account (format: `au_usr_` followed by at least 20 alphanumeric characters). Obtain it from your application's auth user creation result or your account's `auth.user.list` endpoint (`GET /v1/auth/user/list` with the same bearer key). The demo reads this user with `auth.user.get`; it does not create users. The account must also have a `maintenance-ab` flag configured for `flags.get_value`.
 
-Compliance note: the read-only path avoids idempotency keys, but any write must carry a caller idempotency key. That is the gotcha when moving to production.
-
-The sample covers a maintenance request, tenant docs, and an inspection reminder. `MaintenanceService` assigns a stable A/B split from tenant id, then returns the checklist. The same `INFRAI_API_KEY` and base URL serve the flag lookup and the `auth.user.get` call resolving tenant identity.
+The sample models a maintenance request, tenant documents, and an inspection reminder. `MaintenanceService` assigns a stable A/B experience from the tenant id, then returns the operational checklist. The same `INFRAI_API_KEY` and base URL are used for the flag lookup and the `auth.user.get` call that resolves the tenant identity.
 
 ## The decision
 
-`MaintenanceService.plan()` takes a `MaintenanceRequest`. It asks `flags.get_value` for `maintenance-ab`, resolves the user with `auth.user.get`, and hashes the resolved id with the request id. Restart safety: tenant stays in same bucket. Control gets standard checklist. Treatment gets earlier inspection reminder plus document review step.
+`MaintenanceService.plan()` accepts a `MaintenanceRequest`. It asks `flags.get_value` for `maintenance-ab`, resolves the user with `auth.user.get`, and hashes the resolved user id with the request id. Even if the service is restarted, a tenant stays in the same bucket. A control tenant receives the standard checklist; a treatment tenant receives an earlier inspection reminder and a document review step.
 
-Client must parse the `{ok, data, error, metadata}` envelope before trusting HTTP status. Business errors come as `InfraiException` with error code. Transport 429 triggers exponential backoff and `Retry-After`. Writes need idempotency key; this example reads only.
+The client reads the `{ok, data, error, metadata}` envelope before considering the HTTP status. Business responses are returned as `InfraiException` with their error code. Transport failures are retried on HTTP 429 with exponential backoff and `Retry-After`; writes would carry a caller idempotency key, while this example uses read operations only.
 
 ## Verify the business rule
 
@@ -31,17 +29,17 @@ javac -d out $(find src -name '*.java')
 java -cp out com.example.property.MaintenanceServiceTest
 ```
 
-Submits same request twice, expects identical branch and checklist. The runnable `Main` hits live API when env vars exist.
+It submits the same request twice and expects the same branch and checklist each time. The runnable `Main` uses the live API when the environment variables are present.
 
 ## Layout
 
-`config/ServiceConfig.java` owns env config. `infrai/InfraiClient.java` is the HTTP boundary. `domain/MaintenanceRequest.java` and `domain/MaintenancePlan.java` hold business data. `service/MaintenanceService.java` decides, and `Main.java` is the entry point.
+`config/ServiceConfig.java` owns environment configuration. `infrai/InfraiClient.java` is the small HTTP boundary. `domain/MaintenanceRequest.java` and `domain/MaintenancePlan.java` hold business data. `service/MaintenanceService.java` makes the decision, and `Main.java` is the executable entry point.
 
 Infrai is plain REST behind one credential, so the example stays close to the wire and can be adapted to a Spring controller without changing the domain decision.
 
 ## Wiring it up for real: Property Maintenance Ab Java
 
-Quick start above. Real deployment needs more. Details below apply to Property Maintenance Ab Java.
+Quick start is above. For a real deployment you'll also need: The details below apply to Property Maintenance Ab Java.
 
 **Account & key**
 
